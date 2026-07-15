@@ -1,9 +1,42 @@
 <script setup lang="ts">
-import { ref } from "vue"
+import { computed, ref } from "vue"
 import { useFontStore } from "../../stores/fontStore"
 
+interface BundledFont {
+	label: string
+	value: string
+	url: string
+}
+
+type FontSource = "bundled" | "file"
+
+const bundledFontFiles = import.meta.glob("../assets/fonts/*.mcm", {
+	eager: true,
+	query: "?url",
+	import: "default"
+}) as Record<string, string>
+
+const bundledFonts: BundledFont[] = Object.entries(bundledFontFiles)
+	.map(([path, url]) => {
+		const filename =
+			path
+				.split("/")
+				.pop()
+				?.replace(/\.mcm$/i, "") ?? path
+		const label = filename
+			.split("_")
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(" ")
+
+		return { label, value: filename, url }
+	})
+	.sort((a, b) => a.label.localeCompare(b.label))
+
 const file = ref<File | null>(null)
-const isLoading = ref(false)
+const selectedBundledFont = ref<string | undefined>()
+const loadedFontName = ref<string | null>(null)
+const loadingSource = ref<FontSource | null>(null)
+const isLoading = computed(() => loadingSource.value !== null)
 const error = ref<string | null>(null)
 
 // Get the font store
@@ -19,28 +52,16 @@ function handleFileChange(event: Event) {
 	}
 }
 
-async function readFileAndPostToApi() {
-	if (!file.value) {
-		error.value = "No file selected"
-		fontStore.setError("No file selected")
-		return
-	}
-
-	if (!file.value.name.endsWith(".mcm")) {
-		error.value = "Selected file must be an MCM file"
-		fontStore.setError("Selected file must be an MCM file")
-		return
-	}
-
+async function loadFont(
+	loadContent: () => Promise<string>,
+	sourceName: string,
+	source: FontSource
+) {
 	error.value = null
-	isLoading.value = true
+	loadingSource.value = source
 
 	try {
-		console.log("📂 Begin parsing file")
-		// Read the file content
-		const fileContent = await file.value.text()
-
-		// Send to API
+		const fileContent = await loadContent()
 		const response = await fetch("/api/mcm-to-json", {
 			method: "POST",
 			headers: {
@@ -60,6 +81,8 @@ async function readFileAndPostToApi() {
 		console.log("📂 File parsed successfully")
 		// Store the result in the Pinia store
 		fontStore.setFontData(result.data)
+		fontStore.setTiming(result.timing)
+		loadedFontName.value = sourceName
 		console.log("📄 Font data loaded:", result.data)
 		console.log("⏱️ Timing:", result.timing)
 	} catch (err) {
@@ -68,8 +91,50 @@ async function readFileAndPostToApi() {
 		error.value = errorMessage
 		fontStore.setError(errorMessage)
 	} finally {
-		isLoading.value = false
+		loadingSource.value = null
 	}
+}
+
+async function readFileAndPostToApi() {
+	if (!file.value) {
+		error.value = "No file selected"
+		fontStore.setError("No file selected")
+		return
+	}
+
+	if (!file.value.name.toLowerCase().endsWith(".mcm")) {
+		error.value = "Selected file must be an MCM file"
+		fontStore.setError("Selected file must be an MCM file")
+		return
+	}
+
+	console.log("📂 Begin parsing uploaded file")
+	const selectedFile = file.value
+	await loadFont(() => selectedFile.text(), selectedFile.name, "file")
+}
+
+async function loadBundledFont(fontValue: string | undefined) {
+	const bundledFont = bundledFonts.find((font) => font.value === fontValue)
+
+	if (!bundledFont) {
+		error.value = "No bundled font selected"
+		fontStore.setError("No bundled font selected")
+		return
+	}
+
+	console.log("📂 Loading bundled font:", bundledFont.label)
+	await loadFont(
+		async () => {
+			const response = await fetch(bundledFont.url)
+			if (!response.ok) {
+				throw new Error(`Failed to load ${bundledFont.label}`)
+			}
+
+			return response.text()
+		},
+		bundledFont.label,
+		"bundled"
+	)
 }
 </script>
 
@@ -79,8 +144,19 @@ async function readFileAndPostToApi() {
 			class="flex p-2 w-full flex-wrap items-center justify-between bg-neutral-900 rounded-lg gap-2"
 		>
 			<div class="flex gap-4 items-center px-2">
-				<img src="/favicon.svg" class="w-8 h-8" />
-				<div class="flex gap-4 items-center">
+				<img src="/favicon.svg" alt="OSD Font Editor" class="w-8 h-8" />
+				<div class="flex gap-2 flex-wrap items-center">
+					<USelect
+						v-model="selectedBundledFont"
+						:items="bundledFonts"
+						placeholder="Choose Default"
+						icon="i-lucide-library"
+						class="w-48"
+						:loading="loadingSource === 'bundled'"
+						:disabled="isLoading"
+						@update:model-value="loadBundledFont"
+					/>
+					<span class="px-1 text-xs text-neutral-500">or</span>
 					<UInput
 						icon="i-lucide-folder-open"
 						variant="soft"
@@ -95,11 +171,11 @@ async function readFileAndPostToApi() {
 					<UButton
 						icon="i-lucide-book-check"
 						variant="solid"
-						:loading="isLoading"
+						:loading="loadingSource === 'file'"
 						:disabled="!file || isLoading"
 						@click="readFileAndPostToApi"
 					>
-						Read
+						Read file
 					</UButton>
 
 					<!-- Export button when font data is loaded -->
@@ -109,8 +185,11 @@ async function readFileAndPostToApi() {
 
 					<div class="flex flex-col">
 						<div v-if="error" class="text-red-500">{{ error }}</div>
-						<div v-if="file && !error" class="text-lime-400 font-mono text-xs">
-							Selected: {{ file.name }}
+						<div
+							v-if="loadedFontName && !error"
+							class="text-lime-400 font-mono text-xs"
+						>
+							Loaded: {{ loadedFontName }}
 						</div>
 						<div
 							v-if="fontStore.hasData"
