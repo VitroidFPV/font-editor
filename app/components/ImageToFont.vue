@@ -252,7 +252,7 @@ async function addToFont() {
 				Upload an image to be used as the font portion of the OSD. You can use your favorite image editor to create the font instead of painting pixel by pixel.
 			</p>
 			<p class="text-success">
-				To avoid scaling artifacts the font image should be 192x180 pixels.
+				To avoid scaling artifacts the font image should be 192x180 pixels. Each character is 12x18 pixels in size.
 			</p>
 			<p class="text-error">
 				This operation WILL replace the entirety of the font section, including custom graphics. It will not replace the logo portion of the OSD font.
