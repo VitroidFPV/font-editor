@@ -5,6 +5,7 @@ import { usePaletteStore } from "~~/stores/paletteStore"
 import { useHistoryStore } from "~~/stores/historyStore"
 
 import type { TabsItem } from "@nuxt/ui"
+import ImageToLogo from "./ImageToLogo.vue"
 
 const fontStore = useFontStore()
 const optionsStore = useOptionsStore()
@@ -30,6 +31,11 @@ const tabs = [
 		label: "Painting",
 		icon: "i-lucide-brush",
 		slot: "character-editor" as const
+	},
+	{
+		label: "Font Image Upload",
+		icon: "i-lucide-file-image",
+		slot: "font-image-editor" as const
 	},
 	{
 		label: "Logo Upload",
@@ -180,6 +186,9 @@ const tabs = [
 		</template>
 		<template #image-editor>
 			<ImageToLogo />
+		</template>
+		<template #font-image-editor>
+			<ImageToFont />
 		</template>
 		<template #custom-graphics>
 			<CustomGraphics />
