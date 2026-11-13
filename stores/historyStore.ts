@@ -1,6 +1,10 @@
 import { defineStore } from "pinia"
 import { useFontStore } from "./fontStore"
 import { ref, computed } from "vue"
+import {
+	copyCharacterPixels,
+	type CharacterPixels
+} from "../app/utils/characterTransforms"
 
 interface PixelChange {
 	characterIndex: number
@@ -13,6 +17,11 @@ interface PixelChange {
 // A stroke is a collection of pixel changes made in a single drag operation
 interface Stroke {
 	changes: PixelChange[]
+	transform?: {
+		characterIndex: number
+		before: CharacterPixels
+		after: CharacterPixels
+	}
 }
 
 export const useHistoryStore = defineStore("history", () => {
@@ -22,6 +31,20 @@ export const useHistoryStore = defineStore("history", () => {
 	const isRecordingStroke = ref(false)
 
 	const fontStore = useFontStore()
+
+	function recordTransform(characterIndex: number, after: CharacterPixels) {
+		const character = fontStore.characters[characterIndex]
+		if (!character) return
+		const before = copyCharacterPixels(character)
+		const snapshot = copyCharacterPixels(after)
+		if (JSON.stringify(before) === JSON.stringify(snapshot)) return
+		fontStore.setCharacterPixels(characterIndex, after)
+		undoStack.value.push({
+			changes: [],
+			transform: { characterIndex, before, after: snapshot }
+		})
+		redoStack.value = []
+	}
 
 	// Start recording a new stroke
 	function beginStroke() {
@@ -83,6 +106,12 @@ export const useHistoryStore = defineStore("history", () => {
 
 		const stroke = undoStack.value.pop()
 		if (!stroke) return false
+		if (stroke.transform) {
+			const { characterIndex, before } = stroke.transform
+			fontStore.setCharacterPixels(characterIndex, before)
+			redoStack.value.push(stroke)
+			return true
+		}
 
 		// Create reversed changes for the redo stack
 		const redoChanges: PixelChange[] = stroke.changes.map((change) => ({
@@ -122,6 +151,12 @@ export const useHistoryStore = defineStore("history", () => {
 
 		const stroke = redoStack.value.pop()
 		if (!stroke) return false
+		if (stroke.transform) {
+			const { characterIndex, after } = stroke.transform
+			fontStore.setCharacterPixels(characterIndex, after)
+			undoStack.value.push(stroke)
+			return true
+		}
 
 		// Create reversed changes for the undo stack
 		const undoChanges: PixelChange[] = stroke.changes.map((change) => ({
@@ -164,6 +199,7 @@ export const useHistoryStore = defineStore("history", () => {
 	const canRedo = computed(() => redoStack.value.length > 0)
 
 	return {
+		recordTransform,
 		beginStroke,
 		addToStroke,
 		endStroke,

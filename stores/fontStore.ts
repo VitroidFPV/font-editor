@@ -1,10 +1,13 @@
 import { defineStore } from "pinia"
+import {
+	copyCharacterPixels,
+	type CharacterPixels
+} from "../app/utils/characterTransforms"
 
-interface McmCharacter {
+interface McmCharacter extends CharacterPixels {
 	index: number
 	width: number
 	height: number
-	pixels: number[][]
 }
 
 interface McmData {
@@ -43,6 +46,15 @@ export const useFontStore = defineStore("font", {
 	},
 
 	actions: {
+		setCharacterPixels(index: number, pixels: CharacterPixels) {
+			const character = this.characters[index]
+			if (character) {
+				this.characters[index] = {
+					...character,
+					...copyCharacterPixels(pixels)
+				}
+			}
+		},
 		setFontData(data: McmData) {
 			this.metadata = data.metadata
 			this.characterCount = data.characterCount

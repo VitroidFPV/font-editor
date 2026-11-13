@@ -160,6 +160,14 @@ const tabs = [
 						</p>
 						<p>Select a color to paint pixels.</p>
 						<p>
+							Focus the canvas or its transform buttons, then use arrow keys to
+							shift one pixel, <UKbd>R</UKbd> to rotate 90° clockwise, or
+							<UKbd>Shift</UKbd> + <UKbd>R</UKbd> to rotate counterclockwise.
+							Rotations stay centered in the 12×18 canvas. Pixels moved outside
+							it are preserved and reappear when moved back; empty space is
+							transparent.
+						</p>
+						<p>
 							<UKbd>Left-click</UKbd> on a pixel to change its color.
 							<UKbd>Right-click</UKbd> on a pixel to clear it (set to
 							transparent). Hold mouse button to paint a continuous area.
