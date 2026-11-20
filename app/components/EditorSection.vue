@@ -40,6 +40,11 @@ const tabs = [
 		label: "Custom Graphics",
 		icon: "i-lucide-image",
 		slot: "custom-graphics" as const
+	},
+	{
+		label: "USB Upload",
+		icon: "i-lucide-usb",
+		slot: "flight-controller" as const
 	}
 ] satisfies TabsItem[]
 </script>
@@ -105,7 +110,7 @@ const tabs = [
 							<div class="flex items-center gap-2">
 								<UButton
 									:disabled="!historyStore.canUndo"
-									icon="i-heroicons-arrow-uturn-left"
+									icon="i-lucide-undo-2"
 									color="neutral"
 									variant="subtle"
 									size="sm"
@@ -118,7 +123,7 @@ const tabs = [
 								/>
 								<UButton
 									:disabled="!historyStore.canRedo"
-									icon="i-heroicons-arrow-uturn-right"
+									icon="i-lucide-redo-2"
 									color="neutral"
 									variant="subtle"
 									size="sm"
@@ -191,6 +196,9 @@ const tabs = [
 		</template>
 		<template #custom-graphics>
 			<CustomGraphics />
+		</template>
+		<template #flight-controller>
+			<FlightControllerUpload />
 		</template>
 	</UTabs>
 	<div
